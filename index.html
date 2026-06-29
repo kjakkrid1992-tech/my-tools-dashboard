@@ -1,109 +1,335 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Tools Dashboard</title>
+    <meta name="description" content="แดชบอร์ดรวมเครื่องมือส่วนตัวของคุณไว้ในที่เดียว">
+    <meta name="theme-color" content="#0b1120">
+    <title>My Tools · Dashboard</title>
+
+    <!-- Inter font (โหลดจริง พร้อม font-display เพื่อกัน FOIT) -->
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // --- Design tokens: ตั้งค่ากลางที่เดียว เปลี่ยนทีเดียวเปลี่ยนทั้งแอป ---
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter var', 'Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        // accent เดียวคุมโทนทั้งระบบ (Indigo/Violet)
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81',
+                        },
+                    },
+                    keyframes: {
+                        'fade-in': { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        'scale-in': {
+                            '0%': { opacity: '0', transform: 'translateY(8px) scale(.98)' },
+                            '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+                        },
+                        shimmer: { '100%': { transform: 'translateX(100%)' } },
+                    },
+                    animation: {
+                        'fade-in': 'fade-in .2s ease-out',
+                        'scale-in': 'scale-in .2s cubic-bezier(.16,1,.3,1)',
+                    },
+                },
+            },
+        };
+    </script>
+
     <style>
-        body { background-color: #0f172a; color: #e2e8f0; font-family: 'Inter', sans-serif; overflow-x: hidden; }
-        iframe { width: 100%; height: 100vh; border: none; }
-        .sidebar { background-color: #1e293b; transition: transform 0.3s ease-in-out; }
-        @media (max-width: 640px) {
-            .sidebar { transform: translateX(-100%); position: fixed; top: 0; left: 0; height: 100%; z-index: 100; }
-            .sidebar.open { transform: translateX(0); }
+        :root { color-scheme: dark; }
+        * { -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: #0b1120;
+            color: #e2e8f0;
+            font-feature-settings: 'cv11', 'ss01';
+            overflow-x: hidden;
         }
-        .tool-item { cursor: grab; }
-        .tool-item:active { cursor: grabbing; }
-        .tool-item-buttons { opacity: 0; transition: opacity 0.2s ease-in-out; }
-        .tool-item:hover .tool-item-buttons { opacity: 1; }
-        .sortable-ghost { background-color: #334155; opacity: 0.7; }
+        @supports (font-variation-settings: normal) {
+            body { font-family: 'Inter var', sans-serif; }
+        }
+
+        iframe { width: 100%; height: 100%; border: none; background: #0f172a; }
+
+        /* Sidebar slide-in บนมือถือ */
+        .sidebar { transition: transform .3s cubic-bezier(.16,1,.3,1); }
+        @media (max-width: 767px) {
+            .sidebar {
+                transform: translateX(-100%);
+                position: fixed; top: 0; left: 0; height: 100%; z-index: 100;
+                box-shadow: 0 0 0 100vmax rgba(0,0,0,0);
+            }
+            .sidebar.open { transform: translateX(0); box-shadow: 0 25px 50px -12px rgba(0,0,0,.6); }
+        }
+
+        /* Drag & drop */
+        .tool-item { cursor: default; }
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+        .tool-item-buttons { opacity: 0; transition: opacity .15s ease; }
+        .tool-item:hover .tool-item-buttons,
+        .tool-item:focus-within .tool-item-buttons { opacity: 1; }
+        @media (max-width: 767px) { .tool-item-buttons { opacity: 1; } }
+        .sortable-ghost { opacity: .4; }
+        .sortable-chosen { background-color: rgba(99,102,241,.12) !important; }
         .sortable-drag { opacity: 1 !important; }
-        .modal-overlay, .sidebar-overlay { transition: opacity 0.3s ease; background-color: rgba(0, 0, 0, 0.5); }
-        .modal-container { transition: all 0.3s ease; }
-        #toast { transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out; transform: translateY(100%); opacity: 0; }
+
+        /* Modal & overlay */
+        .overlay { background-color: rgba(2, 6, 23, .7); backdrop-filter: blur(6px); transition: opacity .2s ease; }
+
+        /* Toast */
+        #toast { transition: transform .4s cubic-bezier(.16,1,.3,1), opacity .4s ease; transform: translateY(140%); opacity: 0; }
         #toast.show { transform: translateY(0); opacity: 1; }
-        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 2s linear infinite; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Skeleton shimmer */
+        .skeleton { position: relative; overflow: hidden; background-color: #1e293b; }
+        .skeleton::after {
+            content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+            background: linear-gradient(90deg, transparent, rgba(148,163,184,.08), transparent);
+            animation: shimmer 1.4s infinite;
+        }
+        @keyframes shimmer { 100% { transform: translateX(100%); } }
+
+        /* Spinner */
+        .spinner {
+            width: 28px; height: 28px; border-radius: 50%;
+            border: 3px solid rgba(148,163,184,.2); border-top-color: #818cf8;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* Focus ring ที่ชัดและเข้าถึงง่าย */
+        :focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; border-radius: 6px; }
+        [hidden] { display: none !important; }
     </style>
 </head>
-<body class="bg-slate-900">
+<body class="antialiased">
 
-    <div id="login-container" class="w-full h-screen flex items-center justify-center">
-        <div class="text-center">
-            <h1 class="text-3xl font-bold mb-4">📊 My Tools Dashboard</h1>
-            <p class="text-slate-400 mb-6">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
-            <button id="login-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center mx-auto">
-                <svg class="w-5 h-5 mr-2" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"></path><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"></path><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.222,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"></path><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C42.022,36.21,44,30.551,44,24C44,22.659,43.862,21.35,43.611,20.083z"></path></svg>
-                Sign in with Google
+    <!-- ============ LOGIN ============ -->
+    <div id="login-container" class="relative w-full h-screen flex items-center justify-center overflow-hidden px-6">
+        <!-- พื้นหลัง gradient นุ่มๆ ให้ดูมีแบรนด์ -->
+        <div class="pointer-events-none absolute inset-0 opacity-60"
+             style="background:
+                radial-gradient(40rem 40rem at 50% -10%, rgba(99,102,241,.18), transparent 60%),
+                radial-gradient(30rem 30rem at 90% 100%, rgba(139,92,246,.12), transparent 60%);"></div>
+
+        <div class="relative w-full max-w-sm text-center animate-scale-in">
+            <div class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-violet-600 shadow-lg shadow-brand-600/30 ring-1 ring-white/10">
+                <svg class="h-8 w-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            </div>
+            <h1 class="text-2xl font-semibold tracking-tight text-white">My Tools Dashboard</h1>
+            <p class="mt-2 text-sm text-slate-400">รวมทุกเครื่องมือของคุณไว้ในที่เดียว<br>เข้าสู่ระบบเพื่อเริ่มใช้งาน</p>
+
+            <button id="login-button"
+                class="group mt-8 inline-flex w-full items-center justify-center gap-3 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-slate-700/80 hover:border-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+                <svg class="h-5 w-5" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"></path><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"></path><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.222,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"></path><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C42.022,36.21,44,30.551,44,24C44,22.659,43.862,21.35,43.611,20.083z"></path></svg>
+                <span>เข้าสู่ระบบด้วย Google</span>
             </button>
+            <p class="mt-6 text-xs text-slate-500">ข้อมูลของคุณถูกเก็บแบบส่วนตัวบน Firebase</p>
         </div>
     </div>
 
-    <div id="app-container" class="hidden h-screen w-full flex">
-        <div id="loading-overlay" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900 bg-opacity-75">
-            <div class="loader"></div>
-        </div>
+    <!-- ============ APP ============ -->
+    <div id="app-container" class="hidden h-screen w-full md:flex">
 
-        <div id="sidebar-overlay" class="fixed inset-0 z-50 hidden sm:hidden" onclick="toggleSidebar()"></div>
+        <!-- Overlay มือถือ -->
+        <div id="sidebar-overlay" class="overlay fixed inset-0 z-50 hidden md:hidden" onclick="toggleSidebar()"></div>
 
-        <div id="sidebar" class="sidebar w-64 flex-shrink-0 flex-col p-4 flex">
-            <div class="flex items-center justify-between mb-4">
-                <h1 class="text-xl font-bold">📊 My Tools</h1>
-                <button id="logout-button" title="Logout" class="text-slate-400 hover:text-white">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0z"/><path fill-rule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708z"/></svg>
-                </button>
-            </div>
-            <div id="tool-list" class="flex-grow space-y-2 overflow-y-auto">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar w-72 flex-shrink-0 flex flex-col border-r border-slate-800 bg-slate-900/95">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 px-4 h-14 border-b border-slate-800">
+                <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-violet-600 shadow-sm">
+                    <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
                 </div>
-            <button onclick="openFormModal('add')" class="mt-4 w-full text-center px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition-colors">
-                + เพิ่มเครื่องมือ
-            </button>
-        </div>
-
-        <div class="flex-1 flex flex-col">
-            <div class="sm:hidden flex items-center p-2 bg-slate-800 shadow-md">
-                <button onclick="toggleSidebar()" class="p-2 rounded-md hover:bg-slate-700">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>
+                <div class="leading-tight">
+                    <p class="text-sm font-semibold text-white">My Tools</p>
+                    <p class="text-[11px] text-slate-500">Dashboard</p>
+                </div>
+                <button onclick="toggleSidebar()" class="md:hidden ml-auto rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="ปิดเมนู">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
-                <h2 id="mobile-tool-title" class="text-lg font-semibold ml-4 truncate">Dashboard</h2>
             </div>
-            <div class="flex-1"><iframe id="toolFrame" src="about:blank"></iframe></div>
-        </div>
+
+            <!-- Search -->
+            <div class="px-3 pt-3">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m21 21-4.3-4.3"/></svg>
+                    <input id="tool-search" type="text" placeholder="ค้นหาเครื่องมือ"
+                        class="w-full rounded-lg border border-slate-800 bg-slate-800/60 py-2 pl-9 pr-12 text-sm text-white placeholder-slate-500 transition focus:border-brand-500 focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-500">
+                    <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden md:inline-flex items-center gap-0.5 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">⌘K</kbd>
+                </div>
+            </div>
+
+            <!-- Tool list -->
+            <nav id="tool-list" class="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="รายการเครื่องมือ"></nav>
+
+            <!-- Skeleton placeholder ระหว่างโหลด -->
+            <div id="tool-skeleton" class="flex-1 space-y-2 px-3 py-3">
+                <div class="skeleton h-9 w-full rounded-lg"></div>
+                <div class="skeleton h-9 w-full rounded-lg" style="opacity:.8"></div>
+                <div class="skeleton h-9 w-full rounded-lg" style="opacity:.6"></div>
+                <div class="skeleton h-9 w-full rounded-lg" style="opacity:.4"></div>
+            </div>
+
+            <!-- Add button -->
+            <div class="px-3 pb-2">
+                <button onclick="openFormModal('add')"
+                    class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+                    เพิ่มเครื่องมือ
+                </button>
+            </div>
+
+            <!-- User profile -->
+            <div class="border-t border-slate-800 p-3">
+                <div class="flex items-center gap-3">
+                    <img id="user-avatar" alt="" class="h-9 w-9 flex-shrink-0 rounded-full bg-slate-700 object-cover ring-1 ring-slate-700">
+                    <div class="min-w-0 flex-1 leading-tight">
+                        <p id="user-name" class="truncate text-sm font-medium text-white">—</p>
+                        <p id="user-email" class="truncate text-xs text-slate-500">—</p>
+                    </div>
+                    <button id="logout-button" title="ออกจากระบบ" aria-label="ออกจากระบบ"
+                        class="flex-shrink-0 rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-red-400">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5M20 12H9m0-7H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main -->
+        <main class="flex flex-1 flex-col min-w-0">
+            <!-- Top bar -->
+            <header class="flex h-14 flex-shrink-0 items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-3">
+                <button onclick="toggleSidebar()" class="md:hidden rounded-md p-2 text-slate-300 hover:bg-slate-800" aria-label="เปิดเมนู">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <img id="active-tool-icon" alt="" class="hidden h-5 w-5 rounded">
+                    <h2 id="active-tool-title" class="truncate text-sm font-semibold text-white">Dashboard</h2>
+                </div>
+                <div class="ml-auto flex items-center gap-1">
+                    <button id="refresh-btn" title="โหลดเครื่องมือใหม่" aria-label="รีเฟรช"
+                        class="hidden rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5 9a7 7 0 0 1 13-2m1 8a7 7 0 0 1-13 2"/></svg>
+                    </button>
+                    <a id="open-external-btn" target="_blank" rel="noopener" title="เปิดในแท็บใหม่" aria-label="เปิดในแท็บใหม่"
+                        class="hidden rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5m0-5L10 14M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Content -->
+            <div class="relative flex-1">
+                <!-- Loading spinner ตอนเปิดเครื่องมือ -->
+                <div id="frame-loader" class="absolute inset-0 z-10 hidden items-center justify-center bg-slate-900">
+                    <div class="spinner"></div>
+                </div>
+
+                <!-- Empty state -->
+                <div id="empty-state" class="absolute inset-0 hidden flex-col items-center justify-center px-6 text-center animate-fade-in">
+                    <div class="flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-800 bg-slate-800/50">
+                        <svg class="h-7 w-7 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    </div>
+                    <h3 class="mt-5 text-base font-semibold text-white">ยังไม่มีเครื่องมือ</h3>
+                    <p class="mt-1.5 max-w-xs text-sm text-slate-400">เพิ่มเครื่องมือแรกของคุณ แล้วเปิดใช้งานได้จากแถบด้านข้างทันที</p>
+                    <button onclick="openFormModal('add')"
+                        class="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+                        เพิ่มเครื่องมือแรก
+                    </button>
+                </div>
+
+                <iframe id="toolFrame" src="about:blank" title="เนื้อหาเครื่องมือ"
+                    sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>
+            </div>
+        </main>
     </div>
-    
-    <div id="formModal" class="fixed inset-0 z-50 items-center justify-center modal-overlay hidden" onclick="closeFormModal()">
-        <div class="bg-slate-800 rounded-lg shadow-xl p-6 w-full max-w-md modal-container" onclick="event.stopPropagation()">
-            <h2 id="formModalTitle" class="text-2xl font-bold mb-4 text-white"></h2>
+
+    <!-- ============ FORM MODAL ============ -->
+    <div id="formModal" class="overlay fixed inset-0 z-[60] hidden items-center justify-center p-4" onclick="closeFormModal()">
+        <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 shadow-2xl animate-scale-in" onclick="event.stopPropagation()" role="dialog" aria-modal="true">
+            <div class="mb-5 flex items-start justify-between">
+                <div>
+                    <h2 id="formModalTitle" class="text-lg font-semibold text-white"></h2>
+                    <p id="formModalSubtitle" class="mt-0.5 text-xs text-slate-400">กรอกข้อมูลเครื่องมือที่ต้องการเพิ่ม</p>
+                </div>
+                <button type="button" onclick="closeFormModal()" class="rounded-md p-1 text-slate-400 hover:bg-slate-700 hover:text-white" aria-label="ปิด">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
             <div class="space-y-4">
                 <input type="hidden" id="toolId" value="">
-                
+
                 <div id="github-select-container" class="hidden">
-                    <label for="githubRepoSelect" class="block mb-2 text-sm font-medium text-slate-300">เลือกจาก GitHub Repository</label>
-                    <select id="githubRepoSelect" class="bg-slate-700 border border-slate-600 text-white text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5">
-                        </select>
+                    <label for="githubRepoSelect" class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
+                        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+                        เลือกจาก GitHub Repository
+                    </label>
+                    <select id="githubRepoSelect"
+                        class="block w-full rounded-lg border border-slate-600 bg-slate-700 p-2.5 text-sm text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500"></select>
+                    <p class="mt-1.5 text-xs text-slate-500">เลือกแล้วจะเติมชื่อและ URL (GitHub Pages) ให้อัตโนมัติ</p>
                 </div>
-                <div><label for="toolDisplayName" class="block mb-2 text-sm font-medium text-slate-300">ชื่อที่แสดง</label><input type="text" id="toolDisplayName" class="bg-slate-700 border border-slate-600 text-white text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5" required></div>
-                <div><label for="toolUrl" class="block mb-2 text-sm font-medium text-slate-300">URL ของเครื่องมือ</label><input type="url" id="toolUrl" class="bg-slate-700 border border-slate-600 text-white text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5" required></div>
-                <p id="modal-error" class="text-red-400 text-sm hidden"></p>
+
+                <div>
+                    <label for="toolDisplayName" class="mb-1.5 block text-sm font-medium text-slate-300">ชื่อที่แสดง</label>
+                    <input type="text" id="toolDisplayName" placeholder="เช่น Invoice Generator"
+                        class="block w-full rounded-lg border border-slate-600 bg-slate-700 p-2.5 text-sm text-white placeholder-slate-400 focus:border-brand-500 focus:ring-1 focus:ring-brand-500" required>
+                </div>
+                <div>
+                    <label for="toolUrl" class="mb-1.5 block text-sm font-medium text-slate-300">URL ของเครื่องมือ</label>
+                    <input type="url" id="toolUrl" placeholder="https://..."
+                        class="block w-full rounded-lg border border-slate-600 bg-slate-700 p-2.5 text-sm text-white placeholder-slate-400 focus:border-brand-500 focus:ring-1 focus:ring-brand-500" required>
+                </div>
+                <p id="modal-error" class="hidden rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400"></p>
             </div>
-            <div class="mt-6 flex justify-end space-x-4">
-                <button type="button" onclick="closeFormModal()" class="py-2 px-4 rounded text-sm font-medium text-slate-300 bg-slate-700 hover:bg-slate-600">ยกเลิก</button>
-                <button id="formModalSaveButton" type="button" class="py-2 px-4 rounded text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"></button>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" onclick="closeFormModal()" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-700">ยกเลิก</button>
+                <button id="formModalSaveButton" type="button" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500"></button>
             </div>
         </div>
     </div>
-    <div id="deleteConfirmModal" class="fixed inset-0 z-50 items-center justify-center modal-overlay hidden" onclick="closeDeleteModal()">
-        <div class="bg-slate-800 rounded-lg shadow-xl p-6 w-full max-w-sm modal-container" onclick="event.stopPropagation()">
-            <h2 class="text-xl font-bold text-white">ยืนยันการลบ</h2>
-            <p class="mt-2 text-slate-300">คุณแน่ใจหรือไม่ว่าต้องการลบเครื่องมือ "<span id="toolNameToDelete" class="font-semibold"></span>"?</p>
-            <div class="mt-6 flex justify-end space-x-4">
-                <button onclick="closeDeleteModal()" class="py-2 px-4 rounded text-sm font-medium text-slate-300 bg-slate-700 hover:bg-slate-600">ยกเลิก</button>
-                <button id="confirmDeleteButton" class="py-2 px-4 rounded text-sm font-medium text-white bg-red-600 hover:bg-red-700">ยืนยัน</button>
+
+    <!-- ============ DELETE MODAL ============ -->
+    <div id="deleteConfirmModal" class="overlay fixed inset-0 z-[60] hidden items-center justify-center p-4" onclick="closeDeleteModal()">
+        <div class="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-800 p-6 shadow-2xl animate-scale-in" onclick="event.stopPropagation()" role="dialog" aria-modal="true">
+            <div class="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-red-500/10">
+                <svg class="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+            </div>
+            <h2 class="text-center text-lg font-semibold text-white">ลบเครื่องมือนี้?</h2>
+            <p class="mt-2 text-center text-sm text-slate-400">คุณกำลังจะลบ "<span id="toolNameToDelete" class="font-medium text-slate-200"></span>" การกระทำนี้ย้อนกลับไม่ได้</p>
+            <div class="mt-6 flex gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-600">ยกเลิก</button>
+                <button id="confirmDeleteButton" class="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500">ลบ</button>
             </div>
         </div>
     </div>
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-green-500 text-white py-2 px-5 rounded-lg shadow-lg"><p id="toast-message"></p></div>
+
+    <!-- ============ TOAST ============ -->
+    <div id="toast" class="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 shadow-xl">
+        <span id="toast-icon" class="flex-shrink-0"></span>
+        <p id="toast-message" class="text-sm font-medium text-white"></p>
+    </div>
 
     <script type="module">
         // --- Firebase SDK Imports ---
@@ -121,7 +347,7 @@
           messagingSenderId: "789124530524",
           appId: "1:789124530524:web:50dddbcc66e94ff0fec199"
         };
-        
+
         // --- GitHub Configuration ---
         const GITHUB_USERNAME = 'kjakkrid1992-tech';
 
@@ -131,7 +357,7 @@
         let toastTimeout;
         let userId = null;
         let toolsCollectionRef = null;
-        let unsubscribe = null; 
+        let unsubscribe = null;
 
         // --- Firebase Initialization ---
         const app = initializeApp(firebaseConfig);
@@ -146,26 +372,50 @@
         const logoutButton = document.getElementById('logout-button');
         const githubRepoSelect = document.getElementById('githubRepoSelect');
         const githubSelectContainer = document.getElementById('github-select-container');
+        const toolListEl = document.getElementById('tool-list');
+        const toolSkeletonEl = document.getElementById('tool-skeleton');
+        const searchInput = document.getElementById('tool-search');
+        const frameEl = document.getElementById('toolFrame');
+        const frameLoader = document.getElementById('frame-loader');
+        const emptyState = document.getElementById('empty-state');
+        const activeTitle = document.getElementById('active-tool-title');
+        const activeIcon = document.getElementById('active-tool-icon');
+        const openExternalBtn = document.getElementById('open-external-btn');
+        const refreshBtn = document.getElementById('refresh-btn');
 
-        // *** START: NEW GITHUB API FUNCTIONS ***
+        // --- Helpers: favicon + avatar ---------------------------------------
+        function faviconFor(url) {
+            try {
+                const host = new URL(url).hostname;
+                return `https://www.google.com/s2/favicons?domain=${host}&sz=64`;
+            } catch { return ''; }
+        }
+        // สีพื้น avatar แบบ deterministic จากชื่อ (เหมือน GitHub/Slack)
+        function colorFor(text) {
+            let h = 0;
+            for (let i = 0; i < text.length; i++) h = text.charCodeAt(i) + ((h << 5) - h);
+            const hue = Math.abs(h) % 360;
+            return `hsl(${hue} 55% 45%)`;
+        }
+        function initialOf(name) {
+            return (name || '?').trim().charAt(0).toUpperCase();
+        }
+
+        // --- GitHub API ------------------------------------------------------
         async function fetchGitHubRepos() {
             const url = `https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=100`;
             try {
                 const response = await fetch(url);
-                if (!response.ok) {
-                    throw new Error(`GitHub API error: ${response.status}`);
-                }
-                const repos = await response.json();
-                return repos;
+                if (!response.ok) throw new Error(`GitHub API error: ${response.status}`);
+                return await response.json();
             } catch (error) {
                 console.error("Failed to fetch GitHub repos:", error);
-                showToast("ไม่สามารถโหลดข้อมูลจาก GitHub");
-                return []; // Return empty array on failure
+                showToast("ไม่สามารถโหลดข้อมูลจาก GitHub", "error");
+                return [];
             }
         }
-
         function populateRepoDropdown(repos) {
-            githubRepoSelect.innerHTML = '<option value="">-- เลือก Repository --</option>'; // Clear and add default
+            githubRepoSelect.innerHTML = '<option value="">— เลือก Repository —</option>';
             repos.forEach(repo => {
                 const option = document.createElement('option');
                 option.value = repo.name;
@@ -173,109 +423,214 @@
                 githubRepoSelect.appendChild(option);
             });
         }
-        
         function handleRepoSelectionChange(event) {
             const repoName = event.target.value;
             const displayNameInput = document.getElementById('toolDisplayName');
             const urlInput = document.getElementById('toolUrl');
-
             if (repoName) {
                 displayNameInput.value = repoName;
-                // Assumes GitHub Pages URL format. Add trailing slash if your deploys need it.
                 urlInput.value = `https://${GITHUB_USERNAME}.github.io/${repoName}/`;
             } else {
                 displayNameInput.value = '';
                 urlInput.value = '';
             }
         }
-        // *** END: NEW GITHUB API FUNCTIONS ***
 
-
-        // --- Functions (Existing code from here) ---
+        // --- Auth ------------------------------------------------------------
         async function loginWithGoogle() {
-            try { await signInWithPopup(auth, provider); } catch (error) { console.error("Google sign-in failed:", error); showToast("การเข้าสู่ระบบล้มเหลว"); }
+            try { await signInWithPopup(auth, provider); }
+            catch (error) { console.error("Google sign-in failed:", error); showToast("การเข้าสู่ระบบล้มเหลว", "error"); }
         }
         async function logout() {
-            try { await signOut(auth); } catch (error) { console.error("Logout failed:", error); showToast("การออกจากระบบล้มเหลว"); }
+            try { await signOut(auth); }
+            catch (error) { console.error("Logout failed:", error); showToast("การออกจากระบบล้มเหลว", "error"); }
         }
+
+        // --- Render tool list ------------------------------------------------
         function renderTools(tools) {
-            const toolListContainer = document.getElementById('tool-list');
-            toolListContainer.innerHTML = '';
             currentTools = tools;
+            toolSkeletonEl.hidden = true;
+            toolListEl.hidden = false;
+
             if (tools.length === 0) {
-                toolListContainer.innerHTML = `<div class="text-center text-slate-400 p-4"><p>ยังไม่มีเครื่องมือ</p><p class="text-sm">คลิก '+' เพื่อเพิ่มเครื่องมือแรกของคุณ</p></div>`;
-                document.getElementById("toolFrame").src = "about:blank";
-                document.getElementById('mobile-tool-title').textContent = "Dashboard";
+                toolListEl.innerHTML = '';
+                showEmptyState(true);
                 return;
             }
+            showEmptyState(false);
+            toolListEl.innerHTML = '';
+
             tools.forEach((tool, index) => {
-                const toolItem = document.createElement('div');
-                toolItem.className = 'tool-item flex items-center justify-between p-2 rounded hover:bg-slate-700 transition-colors';
-                toolItem.dataset.toolId = tool.id;
-                const link = document.createElement('a');
-                link.href = '#';
+                const item = document.createElement('div');
+                item.className = 'tool-item group flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-800';
+                item.dataset.toolId = tool.id;
+                item.dataset.name = (tool.displayName || '').toLowerCase();
+
+                // drag handle
+                const handle = document.createElement('span');
+                handle.className = 'drag-handle flex-shrink-0 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity';
+                handle.innerHTML = `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg>`;
+
+                // favicon / avatar
+                const icon = document.createElement('span');
+                icon.className = 'relative flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-md text-[11px] font-semibold text-white';
+                icon.style.backgroundColor = colorFor(tool.displayName || tool.url || 'x');
+                icon.textContent = initialOf(tool.displayName);
+                const img = document.createElement('img');
+                img.alt = '';
+                img.className = 'absolute inset-0 h-full w-full object-cover';
+                img.referrerPolicy = 'no-referrer';
+                img.src = faviconFor(tool.url);
+                img.onload = () => { if (img.naturalWidth > 1) icon.textContent = ''; };
+                img.onerror = () => img.remove();
+                if (img.src) icon.appendChild(img);
+
+                // link/name
+                const link = document.createElement('button');
+                link.className = 'min-w-0 flex-1 truncate text-left text-sm text-slate-300 group-hover:text-white';
                 link.textContent = tool.displayName;
-                link.className = 'block flex-grow truncate pr-2';
-                link.onclick = (e) => { e.preventDefault(); loadTool(tool.id); setActive(toolItem); };
-                const buttonsContainer = document.createElement('div');
-                buttonsContainer.className = 'tool-item-buttons flex items-center space-x-2';
-                const editButton = document.createElement('button');
-                editButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"/><path fill-rule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"/></svg>`;
-                editButton.className = 'text-slate-400 hover:text-sky-400';
-                editButton.onclick = (e) => { e.stopPropagation(); openFormModal('edit', tool.id); };
-                const deleteButton = document.createElement('button');
-                deleteButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>`;
-                deleteButton.className = 'text-slate-400 hover:text-red-500';
-                deleteButton.onclick = (e) => { e.stopPropagation(); openDeleteModal(tool.id, tool.displayName); };
-                buttonsContainer.appendChild(editButton);
-                buttonsContainer.appendChild(deleteButton);
-                toolItem.appendChild(link);
-                toolItem.appendChild(buttonsContainer);
-                if (index === 0 && !currentOpenToolId) { loadTool(tool.id); setActive(toolItem); }
-                else if (currentOpenToolId === tool.id) { setActive(toolItem); }
-                toolListContainer.appendChild(toolItem);
+                link.onclick = () => { loadTool(tool.id); setActive(item); };
+
+                // actions
+                const buttons = document.createElement('div');
+                buttons.className = 'tool-item-buttons flex flex-shrink-0 items-center gap-0.5';
+                const editBtn = document.createElement('button');
+                editBtn.title = 'แก้ไข'; editBtn.setAttribute('aria-label', 'แก้ไข');
+                editBtn.className = 'rounded p-1 text-slate-500 hover:bg-slate-700 hover:text-sky-400';
+                editBtn.innerHTML = `<svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"/><path fill-rule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"/></svg>`;
+                editBtn.onclick = (e) => { e.stopPropagation(); openFormModal('edit', tool.id); };
+                const delBtn = document.createElement('button');
+                delBtn.title = 'ลบ'; delBtn.setAttribute('aria-label', 'ลบ');
+                delBtn.className = 'rounded p-1 text-slate-500 hover:bg-slate-700 hover:text-red-400';
+                delBtn.innerHTML = `<svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>`;
+                delBtn.onclick = (e) => { e.stopPropagation(); openDeleteModal(tool.id, tool.displayName); };
+                buttons.append(editBtn, delBtn);
+
+                item.append(handle, icon, link, buttons);
+
+                if (index === 0 && !currentOpenToolId) { loadTool(tool.id); setActive(item); }
+                else if (currentOpenToolId === tool.id) { setActive(item); }
+
+                toolListEl.appendChild(item);
             });
+            applySearch();
         }
+
+        function showEmptyState(show) {
+            emptyState.hidden = !show;
+            emptyState.classList.toggle('hidden', !show);
+            emptyState.classList.toggle('flex', show);
+            if (show) {
+                frameEl.src = 'about:blank';
+                activeTitle.textContent = 'Dashboard';
+                activeIcon.classList.add('hidden');
+                openExternalBtn.classList.add('hidden');
+                refreshBtn.classList.add('hidden');
+                currentOpenToolId = null;
+            }
+        }
+
         function setupFirestoreListener() {
             if (unsubscribe) unsubscribe();
             const q = query(toolsCollectionRef, orderBy("order"));
             unsubscribe = onSnapshot(q, (snapshot) => {
                 const tools = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 renderTools(tools);
-                document.getElementById('loading-overlay').style.display = 'none';
-            }, (error) => { console.error("Error fetching tools:", error); showToast("ไม่สามารถโหลดข้อมูลได้"); document.getElementById('loading-overlay').style.display = 'none'; });
+            }, (error) => {
+                console.error("Error fetching tools:", error);
+                showToast("ไม่สามารถโหลดข้อมูลได้", "error");
+                toolSkeletonEl.hidden = true;
+                toolListEl.hidden = false;
+            });
         }
+
         function loadTool(toolId) {
             const tool = currentTools.find(t => t.id === toolId);
-            if (tool) {
-                document.getElementById("toolFrame").src = tool.url;
-                document.getElementById('mobile-tool-title').textContent = tool.displayName;
-                currentOpenToolId = toolId;
-                if (window.innerWidth < 640) toggleSidebar();
+            if (!tool) return;
+            frameLoader.classList.remove('hidden');
+            frameLoader.classList.add('flex');
+            frameEl.src = tool.url;
+            activeTitle.textContent = tool.displayName;
+            // header icon
+            activeIcon.src = faviconFor(tool.url);
+            activeIcon.classList.toggle('hidden', !activeIcon.src);
+            activeIcon.onerror = () => activeIcon.classList.add('hidden');
+            // header actions
+            openExternalBtn.href = tool.url;
+            openExternalBtn.classList.remove('hidden');
+            refreshBtn.classList.remove('hidden');
+            currentOpenToolId = toolId;
+            if (window.innerWidth < 768) closeSidebar();
+        }
+
+        // ซ่อน loader เมื่อ iframe โหลดเสร็จ
+        frameEl.addEventListener('load', () => {
+            frameLoader.classList.add('hidden');
+            frameLoader.classList.remove('flex');
+        });
+        refreshBtn.addEventListener('click', () => {
+            if (currentOpenToolId) {
+                const tool = currentTools.find(t => t.id === currentOpenToolId);
+                if (tool) { frameLoader.classList.remove('hidden'); frameLoader.classList.add('flex'); frameEl.src = tool.url; }
+            }
+        });
+
+        function setActive(el) {
+            toolListEl.querySelectorAll('.tool-item').forEach(i => {
+                i.classList.remove('bg-slate-800/80');
+                i.querySelector('button.flex-1')?.classList.remove('text-white');
+            });
+            if (el) {
+                el.classList.add('bg-slate-800/80');
+                el.querySelector('button.flex-1')?.classList.add('text-white');
             }
         }
-        function setActive(el) {
-            document.querySelectorAll('.tool-item.bg-slate-700').forEach(item => item.classList.remove('bg-slate-700'));
-            if (el) el.classList.add('bg-slate-700');
+
+        // --- Search ----------------------------------------------------------
+        function applySearch() {
+            const q = (searchInput.value || '').trim().toLowerCase();
+            let visible = 0;
+            toolListEl.querySelectorAll('.tool-item').forEach(item => {
+                const match = !q || item.dataset.name.includes(q);
+                item.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            // ข้อความ "ไม่พบ"
+            let noResult = document.getElementById('no-result');
+            if (q && visible === 0 && currentTools.length > 0) {
+                if (!noResult) {
+                    noResult = document.createElement('p');
+                    noResult.id = 'no-result';
+                    noResult.className = 'px-2 py-6 text-center text-sm text-slate-500';
+                    toolListEl.appendChild(noResult);
+                }
+                noResult.textContent = `ไม่พบเครื่องมือที่ตรงกับ "${searchInput.value}"`;
+            } else if (noResult) {
+                noResult.remove();
+            }
         }
+        searchInput.addEventListener('input', applySearch);
+
+        // --- CRUD ------------------------------------------------------------
         async function handleSaveTool() {
             const id = document.getElementById('toolId').value;
             const displayName = document.getElementById('toolDisplayName').value.trim();
             const url = document.getElementById('toolUrl').value.trim();
             const errorP = document.getElementById('modal-error');
+            errorP.classList.add('hidden');
             if (!displayName) { errorP.textContent = 'กรุณาใส่ชื่อเครื่องมือ'; errorP.classList.remove('hidden'); return; }
-            if (!url || !url.startsWith('http')) { errorP.textContent = 'URL ไม่ถูกต้อง (ต้องขึ้นต้นด้วย http)'; errorP.classList.remove('hidden'); return; }
+            if (!url || !/^https?:\/\//i.test(url)) { errorP.textContent = 'URL ไม่ถูกต้อง (ต้องขึ้นต้นด้วย http หรือ https)'; errorP.classList.remove('hidden'); return; }
             try {
                 if (id) {
                     const toolDocRef = doc(db, `users/${userId}/tools`, id);
                     await updateDoc(toolDocRef, { displayName, url });
-                    showToast('แก้ไขเครื่องมือสำเร็จแล้ว');
+                    showToast('แก้ไขเครื่องมือสำเร็จแล้ว', "success");
                 } else {
                     await addDoc(toolsCollectionRef, { displayName, url, order: currentTools.length });
-                    showToast('เพิ่มเครื่องมือใหม่แล้ว');
+                    showToast('เพิ่มเครื่องมือใหม่แล้ว', "success");
                 }
                 closeFormModal();
-            } catch (error) { console.error("Error saving tool:", error); showToast("เกิดข้อผิดพลาดในการบันทึก"); }
+            } catch (error) { console.error("Error saving tool:", error); showToast("เกิดข้อผิดพลาดในการบันทึก", "error"); }
         }
         async function performDelete(toolIdToDelete) {
             try {
@@ -283,8 +638,8 @@
                 await deleteDoc(toolDocRef);
                 if (currentOpenToolId === toolIdToDelete) currentOpenToolId = null;
                 closeDeleteModal();
-                showToast('ลบเครื่องมือแล้ว');
-            } catch (error) { console.error("Error deleting tool:", error); showToast("เกิดข้อผิดพลาดในการลบ"); }
+                showToast('ลบเครื่องมือแล้ว', "success");
+            } catch (error) { console.error("Error deleting tool:", error); showToast("เกิดข้อผิดพลาดในการลบ", "error"); }
         }
         async function handleReorder(newOrderIds) {
             const batch = writeBatch(db);
@@ -292,71 +647,98 @@
                 const docRef = doc(db, `users/${userId}/tools`, id);
                 batch.update(docRef, { order: index });
             });
-            try { await batch.commit(); showToast('จัดลำดับใหม่แล้ว'); }
-            catch (error) { console.error("Error reordering:", error); showToast("เกิดข้อผิดพลาดในการจัดลำดับ"); }
+            try { await batch.commit(); showToast('จัดลำดับใหม่แล้ว', "success"); }
+            catch (error) { console.error("Error reordering:", error); showToast("เกิดข้อผิดพลาดในการจัดลำดับ", "error"); }
         }
-        
-        // *** MODIFIED: openFormModal is now async to handle fetching repos ***
+
+        // --- Modals ----------------------------------------------------------
         window.openFormModal = async (mode, toolId = null) => {
             const modal = document.getElementById('formModal');
             document.getElementById('modal-error').classList.add('hidden');
             document.getElementById('toolId').value = toolId || '';
-            
+
             if (mode === 'edit') {
-                githubSelectContainer.classList.add('hidden'); // Hide GitHub select in edit mode
+                githubSelectContainer.classList.add('hidden');
                 const toolToEdit = currentTools.find(t => t.id === toolId);
                 if (!toolToEdit) return;
                 document.getElementById('formModalTitle').textContent = "แก้ไขเครื่องมือ";
+                document.getElementById('formModalSubtitle').textContent = "ปรับชื่อหรือ URL ของเครื่องมือ";
                 document.getElementById('formModalSaveButton').textContent = "บันทึกการเปลี่ยนแปลง";
                 document.getElementById('toolDisplayName').value = toolToEdit.displayName;
                 document.getElementById('toolUrl').value = toolToEdit.url;
-            } else { // 'add' mode
-                githubSelectContainer.classList.remove('hidden'); // Show GitHub select in add mode
+            } else {
+                githubSelectContainer.classList.remove('hidden');
                 document.getElementById('formModalTitle').textContent = "เพิ่มเครื่องมือใหม่";
-                document.getElementById('formModalSaveButton').textContent = "บันทึก";
+                document.getElementById('formModalSubtitle').textContent = "กรอกข้อมูล หรือเลือกจาก GitHub";
+                document.getElementById('formModalSaveButton').textContent = "เพิ่มเครื่องมือ";
                 document.getElementById('toolDisplayName').value = '';
                 document.getElementById('toolUrl').value = '';
-                
-                // Fetch and populate repos
-                githubRepoSelect.innerHTML = '<option value="">กำลังโหลด...</option>';
+                githubRepoSelect.innerHTML = '<option value="">กำลังโหลด…</option>';
                 const repos = await fetchGitHubRepos();
                 populateRepoDropdown(repos);
             }
             document.getElementById('formModalSaveButton').onclick = handleSaveTool;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            setTimeout(() => document.getElementById('toolDisplayName').focus(), 50);
         };
-        window.closeFormModal = () => document.getElementById('formModal').classList.add('hidden');
+        window.closeFormModal = () => {
+            const m = document.getElementById('formModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
         window.openDeleteModal = (toolId, displayName) => {
             document.getElementById('toolNameToDelete').textContent = displayName;
             document.getElementById('confirmDeleteButton').onclick = () => performDelete(toolId);
-            document.getElementById('deleteConfirmModal').classList.remove('hidden');
-            document.getElementById('deleteConfirmModal').classList.add('flex');
+            const m = document.getElementById('deleteConfirmModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
         };
-        window.closeDeleteModal = () => document.getElementById('deleteConfirmModal').classList.add('hidden');
+        window.closeDeleteModal = () => {
+            const m = document.getElementById('deleteConfirmModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        };
         window.toggleSidebar = () => {
-            document.getElementById('sidebar').classList.toggle('open');
-            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+            const open = document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden', !open);
         };
-        function showToast(message) {
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('sidebar-overlay').classList.add('hidden');
+        }
+
+        // --- Toast (มี type + icon) -----------------------------------------
+        const TOAST_STYLES = {
+            success: { color: '#34d399', icon: '<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' },
+            error:   { color: '#f87171', icon: '<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>' },
+            info:    { color: '#818cf8', icon: '<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01"/></svg>' },
+        };
+        function showToast(message, type = 'info') {
             const toast = document.getElementById('toast');
-            toast.querySelector('#toast-message').textContent = message;
+            const style = TOAST_STYLES[type] || TOAST_STYLES.info;
+            const iconEl = document.getElementById('toast-icon');
+            iconEl.innerHTML = style.icon;
+            iconEl.style.color = style.color;
+            document.getElementById('toast-message').textContent = message;
             toast.classList.add('show');
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => toast.classList.remove('show'), 3000);
         }
+
+        // --- Drag & drop -----------------------------------------------------
         function initializeDragAndDrop() {
-            new Sortable(document.getElementById('tool-list'), {
+            new Sortable(toolListEl, {
                 animation: 150,
+                handle: '.drag-handle',
                 ghostClass: 'sortable-ghost',
+                chosenClass: 'sortable-chosen',
                 dragClass: 'sortable-drag',
-                onEnd: (evt) => {
-                    const newOrderIds = [...evt.to.children].map(el => el.dataset.toolId);
+                onEnd: () => {
+                    const newOrderIds = [...toolListEl.querySelectorAll('.tool-item')].map(el => el.dataset.toolId);
                     handleReorder(newOrderIds);
                 }
             });
         }
-        
+
+        // --- Auth state ------------------------------------------------------
         onAuthStateChanged(auth, (user) => {
             if (user) {
                 userId = user.uid;
@@ -364,21 +746,43 @@
                 loginContainer.classList.add('hidden');
                 appContainer.classList.remove('hidden');
                 appContainer.classList.add('flex');
+                // profile
+                document.getElementById('user-name').textContent = user.displayName || 'ผู้ใช้';
+                document.getElementById('user-email').textContent = user.email || '';
+                const avatar = document.getElementById('user-avatar');
+                if (user.photoURL) { avatar.src = user.photoURL; avatar.referrerPolicy = 'no-referrer'; }
+                else { avatar.style.backgroundColor = colorFor(user.email || 'u'); }
+                // reset state ระหว่าง session
+                toolSkeletonEl.hidden = false;
+                toolListEl.hidden = true;
                 setupFirestoreListener();
             } else {
                 userId = null;
-                if (unsubscribe) unsubscribe(); 
+                if (unsubscribe) unsubscribe();
                 appContainer.classList.add('hidden');
                 appContainer.classList.remove('flex');
                 loginContainer.classList.remove('hidden');
-                document.getElementById('loading-overlay').style.display = 'none';
             }
         });
 
-        // --- Event Listeners & Initialization ---
+        // --- Keyboard shortcuts ----------------------------------------------
+        document.addEventListener('keydown', (e) => {
+            // Cmd/Ctrl + K → โฟกัสช่องค้นหา
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (!appContainer.classList.contains('hidden')) searchInput.focus();
+            }
+            // Esc → ปิด modal / ล้างค้นหา
+            if (e.key === 'Escape') {
+                closeFormModal(); closeDeleteModal();
+                if (document.activeElement === searchInput && searchInput.value) { searchInput.value = ''; applySearch(); }
+            }
+        });
+
+        // --- Init ------------------------------------------------------------
         loginButton.addEventListener('click', loginWithGoogle);
         logoutButton.addEventListener('click', logout);
-        githubRepoSelect.addEventListener('change', handleRepoSelectionChange); // Add event listener for the dropdown
+        githubRepoSelect.addEventListener('change', handleRepoSelectionChange);
         initializeDragAndDrop();
     </script>
 </body>
