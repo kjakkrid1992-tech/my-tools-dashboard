@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// All records are private to the authenticated UID in the path.
+// tools: legacy displayName, url, order; optional category, business, keywords,
+// favorite, openMode, revision, updatedAt.
+// dashboard/catalog: revision and nextOrder coordinate concurrent writes.
+// dashboard/preferences: recent contains up to 8 tool document IDs.
+// toolHistory: append-only action, label, count, createdAt in the owner account.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function boundedString(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function validTool(data) {
+      return data.keys().hasOnly(['displayName', 'url', 'order', 'category', 'business', 'keywords', 'favorite', 'openMode', 'revision', 'updatedAt'])
+        && boundedString(data.displayName, 1, 120)
+        && boundedString(data.url, 8, 2048) && data.url.matches('^https?://[^/?#@\\s]+([/?#].*)?$')
+        && data.order is int && data.order >= 0 && data.order < 1000000000
+        && boundedString(data.get('category', ''), 0, 60)
+        && boundedString(data.get('business', ''), 0, 80)
+        && boundedString(data.get('keywords', ''), 0, 200)
+        && data.get('favorite', false) is bool && data.get('openMode', 'tab') in ['tab', 'embed']
+        && data.get('revision', 0) is int && data.get('revision', 0) >= 0;
+    }
+
+    function validCatalog(data) {
+      return data.keys().hasOnly(['revision', 'nextOrder'])
+        && data.revision is int && data.revision > 0
+        && data.nextOrder is int && data.nextOrder >= 0 && data.nextOrder <= 1000000000;
+    }
+
+    function validRecentAt(values, index) {
+      return values.size() <= index
+        || (values[index] is string && values[index].matches('^[A-Za-z0-9_-]{1,128}$'));
+    }
+
+    function validPreferences(data) {
+      let recent = data.recent;
+      return data.keys().hasOnly(['recent']) && recent is list && recent.size() <= 8
+        && recent.toSet().size() == recent.size()
+        && validRecentAt(recent, 0) && validRecentAt(recent, 1) && validRecentAt(recent, 2) && validRecentAt(recent, 3)
+        && validRecentAt(recent, 4) && validRecentAt(recent, 5) && validRecentAt(recent, 6) && validRecentAt(recent, 7);
+    }
+
+    function validEvent(data) {
+      return data.keys().hasOnly(['action', 'label', 'count', 'createdAt'])
+        && data.action in ['add', 'edit', 'delete', 'reorder', 'import']
+        && boundedString(data.label, 0, 120)
+        && data.count is int && data.count > 0 && data.count <= 300
+        && data.createdAt == request.time;
+    }
+
+    match /users/{uid}/tools/{toolId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validTool(request.resource.data)
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time)
+        && request.resource.data.get('revision', 1) == 1;
+      allow update: if isOwner(uid) && validTool(request.resource.data)
+        && (request.resource.data.get('updatedAt', null) == resource.data.get('updatedAt', null)
+          || request.resource.data.updatedAt == request.time)
+        && request.resource.data.get('revision', 0) in [resource.data.get('revision', 0), resource.data.get('revision', 0) + 1];
+    }
+
+    match /users/{uid}/dashboard/catalog {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validCatalog(request.resource.data) && request.resource.data.revision == 1;
+      allow update: if isOwner(uid) && validCatalog(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+
+    match /users/{uid}/dashboard/preferences {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validPreferences(request.resource.data);
+    }
+
+    match /users/{uid}/toolHistory/{eventId} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validEvent(request.resource.data);
+    }
+  }
+}
