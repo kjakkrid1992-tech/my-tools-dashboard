@@ -25,71 +25,63 @@
             <div class="top-actions">
                 <span id="sync-status" class="sync" role="status"></span>
                 <button id="open-manage" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#settings"/></svg>จัดการ</button>
+                <details id="account-menu" class="account-menu">
+                    <summary class="button icon-button quiet" aria-label="เมนูบัญชี"><svg class="icon" aria-hidden="true"><use href="./icons.svg#ellipsis"/></svg></summary>
+                    <div class="account-panel">
+                        <p id="account-name" class="muted"></p>
+                        <button id="sign-out" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#log-out"/></svg>ออกจากระบบ</button>
+                    </div>
+                </details>
             </div>
         </header>
-        <div class="workspace">
-            <aside class="sidebar" aria-label="หมวดงาน">
-                <h2>หมวดงาน</h2>
-                <nav id="side-categories"></nav>
-                <div class="account"><p id="account-name"></p><button id="sign-out" class="button quiet" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#log-out"/></svg>ออกจากระบบ</button></div>
-            </aside>
-            <main class="content" id="main-content">
-                <section id="catalog-view" aria-labelledby="workspace-title">
-                    <div class="heading">
-                        <h1 id="workspace-title">เครื่องมือของฉัน</h1>
-                        <div class="search-wrap">
-                            <svg class="icon" aria-hidden="true"><use href="./icons.svg#search"/></svg>
-                            <input id="search" type="search" aria-label="ค้นหาชื่อ หมวด หรือธุรกิจ" placeholder="ค้นหาชื่อ หมวด หรือธุรกิจ">
-                            <kbd aria-hidden="true">Ctrl K</kbd>
-                        </div>
+        <main class="content" id="main-content">
+            <section id="catalog-view" aria-label="รายการเครื่องมือ">
+                <div class="catalog-controls">
+                    <div class="search-wrap">
+                        <svg class="icon" aria-hidden="true"><use href="./icons.svg#search"/></svg>
+                        <input id="search" type="search" aria-label="ค้นหาชื่อ หมวด หรือธุรกิจ" placeholder="ค้นหาเครื่องมือ">
+                        <kbd aria-hidden="true">Ctrl K</kbd>
                     </div>
                     <div class="filters">
-                        <label for="category">หมวดงาน</label><select id="category"></select>
-                        <label for="business">ธุรกิจ</label><select id="business"></select>
+                        <select id="category" aria-label="หมวดงาน"></select>
+                        <select id="business" aria-label="ธุรกิจ"></select>
                     </div>
-                    <p id="catalog-message" class="notice" hidden></p>
-                    <section id="favorites" class="tool-section" aria-labelledby="favorites-heading" hidden>
-                        <h2 id="favorites-heading"><svg class="icon" aria-hidden="true"><use href="./icons.svg#star"/></svg>รายการโปรด</h2>
-                        <div id="favorite-tools" class="cards"></div>
-                    </section>
-                    <section id="recent" class="tool-section" aria-labelledby="recent-heading" hidden>
-                        <h2 id="recent-heading"><svg class="icon" aria-hidden="true"><use href="./icons.svg#clock"/></svg>ใช้ล่าสุด</h2>
-                        <div id="recent-tools" class="cards"></div>
-                    </section>
-                    <section class="tool-section" aria-labelledby="all-heading">
-                        <h2 id="all-heading"><svg class="icon" aria-hidden="true"><use href="./icons.svg#layout-grid"/></svg>เครื่องมือทั้งหมด</h2>
-                        <div id="all-tools" class="cards"></div>
-                    </section>
-                </section>
-                <section id="manage-view" aria-labelledby="manage-heading" hidden>
-                    <div class="heading">
-                        <div><button id="close-manage" class="button quiet back" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg>กลับหน้ารวม</button><h1 id="manage-heading">จัดการเครื่องมือ</h1></div>
-                        <button id="new-tool" class="button primary" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#plus"/></svg>เพิ่มเครื่องมือ</button>
-                    </div>
+                </div>
+                <div class="catalog-modes" role="group" aria-label="มุมมองรายการเครื่องมือ">
+                    <button type="button" class="button quiet" data-mode="all" aria-pressed="true">ทั้งหมด</button>
+                    <button type="button" class="button quiet" data-mode="favorites" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./icons.svg#star"/></svg>รายการโปรด</button>
+                    <button type="button" class="button quiet" data-mode="recent" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./icons.svg#clock"/></svg>ใช้ล่าสุด</button>
+                </div>
+                <p id="catalog-message" class="notice" hidden></p>
+                <ul id="all-tools" class="tool-list" aria-label="ผลลัพธ์เครื่องมือ"></ul>
+            </section>
+            <section id="manage-view" aria-labelledby="manage-heading" hidden>
+                <div class="heading">
+                    <div><button id="close-manage" class="button quiet back" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg>กลับหน้ารวม</button><h1 id="manage-heading">จัดการเครื่องมือ</h1></div>
+                    <button id="new-tool" class="button primary" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#plus"/></svg>เพิ่มเครื่องมือ</button>
+                </div>
+                <div class="toolbar">
+                    <button id="export-tools" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#download"/></svg>ส่งออก JSON</button>
+                    <button id="import-tools" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>นำเข้า JSON</button>
+                    <button id="show-history" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#history"/></svg>ประวัติ</button>
+                    <button id="normalize-order" class="button" type="button" hidden>แก้ลำดับที่ซ้ำ</button>
+                </div>
+                <p id="manage-message" class="notice" hidden></p>
+                <ul id="manage-list" class="manage-list"></ul>
+            </section>
+            <section id="embed-view" aria-labelledby="embed-title" hidden>
+                <div class="heading">
+                    <div><button id="close-embed" class="button quiet back" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg>กลับหน้ารวม</button><h1 id="embed-title"></h1></div>
                     <div class="toolbar">
-                        <button id="export-tools" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#download"/></svg>ส่งออก JSON</button>
-                        <button id="import-tools" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>นำเข้า JSON</button>
-                        <button id="show-history" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#history"/></svg>ประวัติ</button>
-                        <button id="normalize-order" class="button" type="button" hidden>แก้ลำดับที่ซ้ำ</button>
-                        <button id="mobile-sign-out" class="button mobile-only" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#log-out"/></svg>ออกจากระบบ</button>
+                        <button id="refresh-embed" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#rotate-cw"/></svg>โหลดใหม่</button>
+                        <a id="external-tool" class="button primary" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="./icons.svg#external-link"/></svg>เปิดแท็บใหม่</a>
                     </div>
-                    <p id="manage-message" class="notice" hidden></p>
-                    <ul id="manage-list" class="manage-list"></ul>
-                </section>
-                <section id="embed-view" aria-labelledby="embed-title" hidden>
-                    <div class="heading">
-                        <div><button id="close-embed" class="button quiet back" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg>กลับหน้ารวม</button><h1 id="embed-title"></h1></div>
-                        <div class="toolbar">
-                            <button id="refresh-embed" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#rotate-cw"/></svg>โหลดใหม่</button>
-                            <a id="external-tool" class="button primary" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="./icons.svg#external-link"/></svg>เปิดแท็บใหม่</a>
-                        </div>
-                    </div>
-                    <p class="muted embed-tip">หากเครื่องมือขอเข้าสู่ระบบหรือหน้าไม่แสดง ให้เลือกเปิดแท็บใหม่</p>
-                    <iframe id="tool-frame" src="about:blank" title="เครื่องมือ" referrerpolicy="no-referrer"
-                        sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
-                </section>
-            </main>
-        </div>
+                </div>
+                <p class="muted embed-tip">หากเครื่องมือขอเข้าสู่ระบบหรือหน้าไม่แสดง ให้เลือกเปิดแท็บใหม่</p>
+                <iframe id="tool-frame" src="about:blank" title="เครื่องมือ" referrerpolicy="no-referrer"
+                    sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
+            </section>
+        </main>
     </div>
 
     <dialog id="edit-dialog" aria-labelledby="edit-title">
@@ -139,14 +131,14 @@
         <footer class="dialog-actions"><button class="button" data-close type="button">ปิด</button></footer>
     </dialog>
     <template id="tool-template">
-        <article class="tool-card">
+        <li class="tool-card">
             <a class="tool-launch" target="_blank" rel="noopener noreferrer">
                 <span class="tool-symbol" aria-hidden="true"><svg class="icon"><use href="./icons.svg#folder-open"/></svg></span>
                 <span class="tool-info"><strong class="tool-name"></strong><span class="tool-meta"></span></span>
                 <svg class="icon launch-arrow" aria-hidden="true"><use href="./icons.svg#external-link"/></svg>
             </a>
             <button class="pin" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#star"/></svg></button>
-        </article>
+        </li>
     </template>
     <script type="module" src="./dashboard.mjs"></script>
 </body>

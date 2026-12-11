@@ -31,7 +31,8 @@ const show = (id, message, tone = '') => {
     node.dataset.tone = tone;
 };
 const wide = matchMedia('(min-width: 48rem)');
-const state = { tools: [], recent: [], store: null, view: 'catalog', saving: false, ready: false, cache: false, session: 0 };
+const modeButtons = [...document.querySelectorAll('.catalog-modes [data-mode]')];
+const state = { tools: [], recent: [], store: null, view: 'catalog', mode: 'all', saving: false, ready: false, cache: false, session: 0 };
 let service, embedded, editing, deleting, previewRows, importedTools, previewCatalog, activeImport, historyStop, repos, repoCheck;
 
 function setSync(message = '', tone = '') {
@@ -81,6 +82,7 @@ function card(tool) {
     const node = $('tool-template').content.firstElementChild.cloneNode(true);
     const launch = node.querySelector('.tool-launch');
     node.querySelector('.tool-name').textContent = tool.displayName || 'เครื่องมือไม่มีชื่อ';
+    launch.title = tool.displayName;
     node.querySelector('.tool-meta').textContent = tool.url
         ? [tool.category, tool.business].filter(Boolean).join(' · ') || new URL(tool.url).hostname
         : 'แก้ URL ในเมนูจัดการ';
@@ -116,22 +118,31 @@ function populateFilter(id, values, defaultLabel) {
 
 function renderCatalog() {
     if (!state.store) return;
-    const visible = filterTools(state.tools, $('search').value, $('category').value, $('business').value);
+    const filtered = filterTools(state.tools, $('search').value, $('category').value, $('business').value);
     const active = document.activeElement;
-    const pinned = visible.filter(tool => tool.favorite);
-    const byId = new Map(visible.map(tool => [tool.id, tool]));
-    const recent = state.recent.map(id => byId.get(id)).filter(Boolean).filter(tool => !tool.favorite).slice(0, 4);
-    $('all-tools').replaceChildren(...visible.map(card));
-    $('favorite-tools').replaceChildren(...pinned.map(card));
-    $('recent-tools').replaceChildren(...recent.map(card));
-    $('favorites').hidden = !pinned.length;
-    $('recent').hidden = !recent.length || Boolean($('search').value.trim());
-    show('catalog-message', !state.ready ? 'กำลังโหลดเครื่องมือ…' : !state.tools.length ? 'ยังไม่มีเครื่องมือ เพิ่มรายการได้จากเมนูจัดการ' : !visible.length ? 'ไม่พบเครื่องมือที่ตรงกับคำค้นหรือหมวดที่เลือก' : '');
-    if (active?.dataset.pin) {
-        const samePin = [...document.querySelectorAll('[data-pin]')].find(node => node.dataset.pin === active.dataset.pin && !node.closest('[hidden]'));
-        samePin?.focus({ preventScroll: true });
+    const pinned = filtered.filter(tool => tool.favorite);
+    let visible = [...pinned, ...filtered.filter(tool => !tool.favorite)];
+    if (state.mode === 'favorites') visible = pinned;
+    if (state.mode === 'recent') {
+        const byId = new Map(filtered.map(tool => [tool.id, tool]));
+        visible = state.recent.map(id => byId.get(id)).filter(Boolean);
     }
-    for (const node of $('side-categories').children) node.setAttribute('aria-pressed', String(node.dataset.category === $('category').value));
+    $('all-tools').replaceChildren(...visible.map(card));
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
+    let message = '';
+    if (!state.ready || !state.tools.length && state.cache) message = 'กำลังโหลดเครื่องมือ…';
+    else if (!state.tools.length) message = 'ยังไม่มีเครื่องมือ เพิ่มรายการได้จากเมนูจัดการ';
+    else if (!visible.length) {
+        if (state.mode === 'favorites' && !state.tools.some(tool => tool.favorite)) message = 'กดดาวข้างเครื่องมือเพื่อปักเป็นรายการโปรด';
+        else if (state.mode === 'recent' && !state.recent.length) message = 'เครื่องมือที่เปิดล่าสุดจะแสดงที่นี่';
+        else message = 'ไม่พบเครื่องมือที่ตรงกับตัวกรอง';
+    }
+    show('catalog-message', message);
+    if (active?.dataset.pin) {
+        const samePin = [...$('all-tools').querySelectorAll('[data-pin]')].find(node => node.dataset.pin === active.dataset.pin);
+        const focus = samePin ?? modeButtons.find(button => button.dataset.mode === state.mode);
+        focus?.focus({ preventScroll: true });
+    }
 }
 
 function updateFilters() {
@@ -142,15 +153,6 @@ function updateFilters() {
     populateFilter('business', businesses, 'ทุกธุรกิจ');
     $('category-options').replaceChildren(...categories.map(value => new Option(value)));
     $('business-options').replaceChildren(...businesses.map(value => new Option(value)));
-    $('side-categories').replaceChildren(...['', ...categories].map(category => {
-        const control = button(category || 'ทุกหมวด', category ? 'folder-open' : 'layout-grid', () => {
-            $('category').value = category;
-            displayView('catalog');
-            renderCatalog();
-        });
-        control.dataset.category = category;
-        return control;
-    }));
 }
 
 function renderManage() {
@@ -325,12 +327,14 @@ function beginSession(user) {
     editing = deleting = null;
     resetImport();
     state.tools = []; state.recent = []; state.ready = false; state.cache = false; state.saving = false;
+    state.mode = 'all';
     state.store = user ? service.scope(user.uid) : null;
     $('search').value = $('category').value = $('business').value = '';
-    for (const id of ['favorite-tools', 'recent-tools', 'all-tools', 'manage-list', 'history-list', 'side-categories']) $(id).replaceChildren();
+    for (const id of ['all-tools', 'manage-list', 'history-list']) $(id).replaceChildren();
+    $('account-menu').open = false;
     $('app').hidden = !user;
     $('login').hidden = Boolean(user);
-    $('account-name').textContent = user?.displayName || '';
+    $('account-name').textContent = user?.displayName || 'บัญชี Google';
     displayView('catalog');
     if (!user) return;
     setSync();
@@ -363,14 +367,23 @@ function beginSession(user) {
 
 for (const id of ['category', 'business']) $(id).addEventListener('change', renderCatalog);
 $('search').addEventListener('input', renderCatalog);
+for (const button of modeButtons) button.addEventListener('click', () => {
+    state.mode = button.dataset.mode;
+    renderCatalog();
+});
 wide.addEventListener('change', () => {
     if (embedded && !wide.matches) displayView('catalog');
     renderCatalog();
 });
 document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && $('account-menu').open) {
+        $('account-menu').open = false;
+        $('account-menu').querySelector('summary').focus();
+    }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && state.store && !document.querySelector('dialog[open]')) {
         event.preventDefault();
         displayView('catalog');
+        $('account-menu').open = false;
         $('search').focus();
     }
 });
@@ -448,7 +461,11 @@ $('import-form').addEventListener('submit', async event => {
 });
 $('show-history').addEventListener('click', openHistory);
 $('history-dialog').addEventListener('close', () => { historyStop?.(); historyStop = null; });
-for (const id of ['sign-out', 'mobile-sign-out']) $(id).addEventListener('click', async () => {
+document.addEventListener('click', event => {
+    if ($('account-menu').open && !$('account-menu').contains(event.target)) $('account-menu').open = false;
+});
+$('sign-out').addEventListener('click', async () => {
+    $('account-menu').open = false;
     try { await service.signOut(); } catch { setSync('ออกจากระบบไม่สำเร็จ', 'error'); }
 });
 $('sign-in').addEventListener('click', async () => {
