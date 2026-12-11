@@ -32,7 +32,7 @@ const show = (id, message, tone = '') => {
 };
 const wide = matchMedia('(min-width: 48rem)');
 const state = { tools: [], recent: [], store: null, view: 'catalog', saving: false, ready: false, cache: false, session: 0 };
-let service, embedded, editing, deleting, previewRows, importedTools, previewCatalog, activeImport, historyStop, repos;
+let service, embedded, editing, deleting, previewRows, importedTools, previewCatalog, activeImport, historyStop, repos, repoCheck;
 
 function setSync(message = '', tone = '') {
     show('sync-status', message || (state.saving ? 'กำลังบันทึก…' : state.cache ? 'กำลังเชื่อมต่อ…' : state.ready ? 'ซิงก์แล้ว' : 'กำลังโหลด…'),
@@ -386,11 +386,28 @@ $('close-embed').addEventListener('click', () => { displayView('catalog'); $('se
 $('refresh-embed').addEventListener('click', () => { if (embedded) $('tool-frame').src = embedded.url; });
 $('new-tool').addEventListener('click', () => openEditor());
 $('load-repos').addEventListener('click', loadRepositories);
-$('github-repo').addEventListener('change', () => {
+$('edit-dialog').addEventListener('close', () => repoCheck?.abort());
+$('github-repo').addEventListener('change', async () => {
     const repo = $('github-repo').value;
+    repoCheck?.abort();
     if (!repo) return;
-    $('edit-name').value = repo;
-    $('edit-url').value = `https://kjakkrid1992-tech.github.io/${encodeURIComponent(repo)}/`;
+    const check = repoCheck = new AbortController();
+    const candidate = `https://kjakkrid1992-tech.github.io/${encodeURIComponent(repo)}/`;
+    const previousName = $('edit-name').value;
+    const previousUrl = $('edit-url').value;
+    show('repo-status', 'กำลังตรวจว่าเปิดเว็บไซต์ได้…');
+    try {
+        const result = await fetch(candidate, { method: 'HEAD', signal: AbortSignal.any([check.signal, AbortSignal.timeout(6000)]) });
+        if (!result.ok) throw new Error();
+        if (check.signal.aborted || !$('edit-dialog').open) return;
+        if ($('edit-name').value === previousName) $('edit-name').value = repo;
+        if ($('edit-url').value === previousUrl) $('edit-url').value = candidate;
+        show('repo-status', 'ตรวจแล้วว่าเปิดเว็บไซต์ได้');
+    } catch {
+        if (!check.signal.aborted && $('edit-dialog').open) {
+            show('repo-status', 'ยืนยัน URL ของเว็บนี้ไม่ได้ กรุณากรอกลิงก์ที่เปิดได้โดยตรง');
+        }
+    }
 });
 $('edit-form').addEventListener('submit', event => {
     event.preventDefault();
