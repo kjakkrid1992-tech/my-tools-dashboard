@@ -119,8 +119,9 @@ iframe { display: block; width: 100%; min-height: 65svh; height: calc(100svh - 2
 dialog { color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); width: min(32rem, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 14px; overflow: auto; }
 dialog::backdrop { background: #080b17c4; }
 dialog form, #history-dialog[open] { display: grid; gap: 8px; }
-dialog label, .github-field { display: grid; gap: 5px; color: var(--muted); }
-.github-field > button { justify-self: start; }
+dialog label { display: grid; min-width: 0; gap: 5px; color: var(--muted); }
+#tool-picker { color: #f0f1f8; background: var(--surface-up); border-color: var(--accent); }
+#tool-picker option:disabled { color: var(--muted); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; }
 dialog .check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent-fill); }
