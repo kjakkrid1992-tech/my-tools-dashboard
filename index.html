@@ -6,7 +6,7 @@
     <meta name="description" content="รวมเครื่องมือที่ใช้ทำงานไว้ในหน้าเดียว">
     <meta name="theme-color" content="#101423">
     <title>My Tools Dashboard</title>
-    <link rel="stylesheet" href="./dashboard.css">
+    <link rel="stylesheet" href="./dashboard.css?v=picker1">
 </head>
 <body>
     <main id="login" class="login">
@@ -87,13 +87,11 @@
     <dialog id="edit-dialog" aria-labelledby="edit-title">
         <form id="edit-form">
             <h2 id="edit-title">เพิ่มเครื่องมือ</h2>
-            <div id="github-field" class="github-field">
-                <button id="load-repos" class="button" type="button">เลือกเว็บจาก GitHub</button>
-                <label id="repo-label" hidden>Repository ที่มี GitHub Pages<select id="github-repo"></select></label>
-                <p id="repo-status" class="muted" role="status"></p>
-            </div>
-            <label>ชื่อเครื่องมือ<input id="edit-name" required maxlength="120"></label>
-            <label>URL<input id="edit-url" type="url" required maxlength="2048" placeholder="https://…"></label>
+            <label id="picker-label">เลือกเครื่องมือ
+                <select id="tool-picker" required></select>
+            </label>
+            <label id="url-label">ลิงก์เว็บไซต์<input id="edit-url" type="url" required maxlength="2048" placeholder="https://…"></label>
+            <label>ชื่อที่แสดง<input id="edit-name" required maxlength="120"></label>
             <div class="form-grid">
                 <label>หมวดงาน<input id="edit-category" maxlength="60" list="category-options"></label>
                 <label>ธุรกิจ<input id="edit-business" maxlength="80" list="business-options" placeholder="ทุกธุรกิจ"></label>
@@ -140,6 +138,6 @@
             <button class="pin" type="button"><svg class="icon" aria-hidden="true"><use href="./icons.svg#star"/></svg></button>
         </li>
     </template>
-    <script type="module" src="./dashboard.mjs"></script>
+    <script type="module" src="./dashboard.mjs?v=picker1"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import { exportCatalog, filterTools, MAX_BACKUP_BYTES, parseCatalog, planImport, toolFields } from './catalog.mjs';
 import { connectRemote } from './remote.mjs';
+import { discoverTools, needsTab, pageKey, presets } from './tool-options.mjs';
 
 const $ = id => document.getElementById(id);
 const text = (tag, content, className = '') => {
@@ -33,7 +34,7 @@ const show = (id, message, tone = '') => {
 const wide = matchMedia('(min-width: 48rem)');
 const modeButtons = [...document.querySelectorAll('.catalog-modes [data-mode]')];
 const state = { tools: [], recent: [], store: null, view: 'catalog', mode: 'all', saving: false, ready: false, cache: false, session: 0 };
-let service, embedded, editing, deleting, previewRows, importedTools, previewCatalog, activeImport, historyStop, repos, repoCheck;
+let service, embedded, editing, deleting, previewRows, importedTools, previewCatalog, activeImport, historyStop;
 
 function setSync(message = '', tone = '') {
     show('sync-status', message || (state.saving ? 'กำลังบันทึก…' : state.cache ? 'กำลังเชื่อมต่อ…' : state.ready ? 'ซิงก์แล้ว' : 'กำลังโหลด…'),
@@ -75,7 +76,7 @@ function remember(tool) {
 }
 
 function canEmbed(tool) {
-    return wide.matches && tool.openMode === 'embed' && tool.url.startsWith('https://');
+    return wide.matches && tool.openMode === 'embed' && tool.url.startsWith('https://') && !needsTab(tool.url);
 }
 
 function card(tool) {
@@ -219,40 +220,61 @@ async function write(success, operation, errorId, dialog) {
 
 const editFields = { displayName: 'edit-name', url: 'edit-url', category: 'edit-category', business: 'edit-business', keywords: 'edit-keywords', openMode: 'edit-mode' };
 
+const picker = $('tool-picker');
+const toolsByUrl = new Map(presets.map(tool => [tool.url, tool]));
+let discovery;
+
+function alreadyAdded(url) {
+    return state.tools.some(tool => pageKey(tool.url) === pageKey(url));
+}
+
+function addOption(tool) {
+    const saved = alreadyAdded(tool.url);
+    const option = new Option(tool.displayName + (saved ? ' · เพิ่มแล้ว' : ''), tool.url);
+    option.disabled = saved;
+    picker.add(option, picker.lastElementChild);
+}
+
+function populatePicker() {
+    const prompt = new Option('เลือกจากรายการ…', '', true, true);
+    prompt.disabled = true;
+    picker.replaceChildren(prompt, new Option('เว็บไซต์อื่น · กรอกลิงก์เอง', 'custom'));
+    for (const tool of toolsByUrl.values()) addOption(tool);
+    if (!discovery) {
+        discovery = discoverTools().then(tools => {
+            for (const tool of tools) {
+                toolsByUrl.set(tool.url, tool);
+                if ($('edit-dialog').open && !editing) addOption(tool);
+            }
+        }).catch(() => { discovery = null; });
+    }
+}
+
+function updateOpenMode() {
+    // The sandboxed Dashboard iframe cannot use V8's browser database.
+    const tabOnly = needsTab($('edit-url').value);
+    if (tabOnly) $('edit-mode').value = 'tab';
+    $('edit-mode').disabled = tabOnly;
+}
+
+function setEditorFields(tool, manual) {
+    const fields = toolFields(tool);
+    for (const [key, id] of Object.entries(editFields)) $(id).value = fields[key];
+    $('url-label').hidden = $('edit-url').disabled = !manual;
+    $('edit-favorite').checked = fields.favorite;
+    updateOpenMode();
+    show('edit-error', '');
+}
+
 function openEditor(tool = null) {
     editing = tool;
     $('edit-form').reset();
-    $('github-field').hidden = Boolean(tool);
-    $('repo-label').hidden = true;
+    $('picker-label').hidden = picker.disabled = Boolean(tool);
     $('edit-title').textContent = tool ? 'แก้ไขเครื่องมือ' : 'เพิ่มเครื่องมือ';
-    show('edit-error', '');
-    show('repo-status', '');
-    const fields = toolFields(tool ?? {});
-    for (const [key, id] of Object.entries(editFields)) $(id).value = fields[key];
-    $('edit-favorite').checked = fields.favorite;
+    if (!tool) populatePicker();
+    setEditorFields(tool ?? {}, Boolean(tool));
     $('edit-dialog').showModal();
-    $('edit-name').focus();
-}
-
-async function loadRepositories() {
-    const session = state.session;
-    $('load-repos').disabled = true;
-    show('repo-status', 'กำลังโหลดเว็บที่เผยแพร่บน GitHub…');
-    try {
-        if (!repos) {
-            const response = await fetch('https://api.github.com/users/kjakkrid1992-tech/repos?sort=updated&per_page=100', { signal: AbortSignal.timeout(8000) });
-            if (!response.ok) throw new Error();
-            repos = (await response.json()).filter(repo => repo.has_pages && !repo.archived).map(repo => repo.name);
-        }
-        if (session !== state.session || !$('edit-dialog').open || editing) return;
-        $('github-repo').replaceChildren(new Option('เลือก Repository', ''), ...repos.map(repo => new Option(repo, repo)));
-        $('repo-label').hidden = !repos.length;
-        show('repo-status', repos.length ? '' : 'ยังไม่พบเว็บ GitHub Pages กรอก URL ได้โดยตรง');
-    } catch {
-        if (session === state.session && $('edit-dialog').open) show('repo-status', 'โหลด GitHub ไม่สำเร็จ กรอก URL ได้โดยตรง');
-    } finally {
-        $('load-repos').disabled = false;
-    }
+    (tool ? $('edit-name') : picker).focus();
 }
 
 function resetImport() {
@@ -398,34 +420,23 @@ $('close-manage').addEventListener('click', () => { displayView('catalog'); $('o
 $('close-embed').addEventListener('click', () => { displayView('catalog'); $('search').focus(); });
 $('refresh-embed').addEventListener('click', () => { if (embedded) $('tool-frame').src = embedded.url; });
 $('new-tool').addEventListener('click', () => openEditor());
-$('load-repos').addEventListener('click', loadRepositories);
-$('edit-dialog').addEventListener('close', () => repoCheck?.abort());
-$('github-repo').addEventListener('change', async () => {
-    const repo = $('github-repo').value;
-    repoCheck?.abort();
-    if (!repo) return;
-    const check = repoCheck = new AbortController();
-    const candidate = `https://kjakkrid1992-tech.github.io/${encodeURIComponent(repo)}/`;
-    const previousName = $('edit-name').value;
-    const previousUrl = $('edit-url').value;
-    show('repo-status', 'กำลังตรวจว่าเปิดเว็บไซต์ได้…');
-    try {
-        const result = await fetch(candidate, { method: 'HEAD', signal: AbortSignal.any([check.signal, AbortSignal.timeout(6000)]) });
-        if (!result.ok) throw new Error();
-        if (check.signal.aborted || !$('edit-dialog').open) return;
-        if ($('edit-name').value === previousName) $('edit-name').value = repo;
-        if ($('edit-url').value === previousUrl) $('edit-url').value = candidate;
-        show('repo-status', 'ตรวจแล้วว่าเปิดเว็บไซต์ได้');
-    } catch {
-        if (!check.signal.aborted && $('edit-dialog').open) {
-            show('repo-status', 'ยืนยัน URL ของเว็บนี้ไม่ได้ กรุณากรอกลิงก์ที่เปิดได้โดยตรง');
-        }
-    }
+picker.addEventListener('change', () => {
+    const tool = toolsByUrl.get(picker.value);
+    setEditorFields({ ...tool, business: $('edit-business').value, favorite: $('edit-favorite').checked }, !tool);
+    if (!tool) $('edit-url').focus();
 });
+$('edit-url').addEventListener('input', updateOpenMode);
 $('edit-form').addEventListener('submit', event => {
     event.preventDefault();
     const fields = Object.fromEntries(Object.entries(editFields).map(([key, id]) => [key, $(id).value]));
     fields.favorite = $('edit-favorite').checked;
+    if (!editing && picker.value !== 'custom') {
+        const tool = toolsByUrl.get(picker.value);
+        if (!tool) return show('edit-error', 'กรุณาเลือกเครื่องมือ', 'error');
+        if (alreadyAdded(tool.url)) return show('edit-error', 'มีเครื่องมือนี้ในรายการแล้ว', 'error');
+        fields.url = tool.url;
+    }
+    if (needsTab(fields.url)) fields.openMode = 'tab';
     write('บันทึกเครื่องมือแล้ว', () => state.store.save(fields, editing, state.tools), 'edit-error', $('edit-dialog'));
 });
 $('delete-form').addEventListener('submit', event => {
